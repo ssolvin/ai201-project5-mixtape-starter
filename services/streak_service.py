@@ -70,7 +70,10 @@ def update_listening_streak(user: User, now: datetime) -> None:
     if days_since_last == 0:
         # Already updated today — no change needed
         return
-    elif days_since_last == 1 and today.weekday() != 6:
+    # If days since last listened is 1, then the streak should increment.
+    # The bug also states if today is Sunday, then the streak should not increment, but that is a bug
+    # Every Sunday, the streak resets when it should not. To fix this bug, I've removed `and today.weekday() != 6` from the condition below.
+    elif days_since_last == 1:
         user.listening_streak += 1
     else:
         user.listening_streak = 1
