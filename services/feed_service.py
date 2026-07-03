@@ -9,8 +9,10 @@ from sqlalchemy import desc
 from app import db
 from models import User, Song, ListeningEvent
 
-
-RECENT_THRESHOLD = timedelta(hours=24)
+# This is the cause of error 2 where a song from 24 hours ago is shown as "listening now"
+# We only want to show songs that are being listened to now, so I will set a threshold of 15 hours to filter out older listening events from a day ago
+# changed `hours=24` to `minutes=15` to fix the bug
+RECENT_THRESHOLD = timedelta(minutes=15)
 
 
 def get_friends_listening_now(user_id: str) -> list[dict]:

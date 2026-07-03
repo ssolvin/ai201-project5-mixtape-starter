@@ -1,3 +1,13 @@
+## AI Usage
+
+I used an AI assistant (Google Gemini) during this project for the following tasks:
+
+* **Code Navigation:** Summarizing file responsibilities (like `models.py`) and tracing how data flows from routes to backend services.
+* **Debugging:** Walking through complex conditional logic and analyzing test failure logs to find code errors.
+* **Recreating Bugs** I used Gemini to help me generate boilerplate test cases for reproducing bugs.
+* **Documentation:** Converting my raw, plain-English bug notes into the required five-point format.
+* **Human Verification:** I actively verified the AI's work and caught an error where it initially claimed a `Notification` model didn't exist when it actually did.
+
 ## Codebase Map
 
 ### Component Overview
@@ -31,3 +41,13 @@ The `playlist_entries` table acts as a many-to-many join table tracking an expli
 * **How you found the root cause** — I opened `services/streak_service.py` to check how daily streaks are calculated. Inside the `update_listening_streak` function, I looked at the conditional `if/elif` statements. I knew I found the problem when I spotted an extra weekday restriction added to the end of the consecutive-day calculation.
 * **The root cause** — The line responsible for adding days to a streak was written as `elif days_since_last == 1 and today.weekday() != 6:`. In Python, `weekday()` returns `6` on a Sunday. Because of that extra code, the app refused to increment streaks on Sundays. Instead, it skipped the calculation and dropped into the `else:` block, which resets the user's consecutive day streak back down to `1`.
 * **Your fix and side-effect check** — I fixed this by deleting the weekday check entirely, changing the line to just `elif days_since_last == 1:`. Now, consecutive days are counted normally no matter what day of the week it is. Afterward, I ran the full test suite to make sure that standard mid-week streaks (like Monday to Tuesday) still work perfectly without any issues.
+
+### Issue #2: Friends Listening Now shows people from yesterday
+
+* **How you reproduced it** — I simulated a scenario where a friend listens to a song 12 hours ago and then checked if they still appear on the real-time "Listening Now" feed:
+    1. I registered a friend listening to a song using a timestamp set exactly 12 hours in the past (`datetime.now(timezone.utc) - timedelta(hours=12)`).
+    2. I fetched the "Listening Now" feed by calling `get_friends_listening_now(user_id)`.
+    3. Even though 12 hours had passed and the friend was no longer actively listening, the song still appeared in the results envelope instead of returning an empty list.
+* **How you found the root cause** — I examined `services/feed_service.py` to see how the application determines the cut-off point for a song to be considered "currently playing." At the top of the file, I noticed a global variable configuration tracking the baseline threshold delta window.
+* **The root cause** — The threshold is explicitly hardcoded as `RECENT_THRESHOLD = timedelta(hours=24)`. Because a full 24-hour window is evaluated, any historical track a friend played up to a day ago (including your 12-hour test case) is captured as an active listening event by the database filter, cluttering a feed meant to represent instantaneous, live activity.
+* **Your fix and side-effect check** — I fixed this by shrinking the threshold down to a tight, real-time window: `RECENT_THRESHOLD = timedelta(minutes=15)`. This ensures that only items played within the last 15 minutes are pulled into the live feed. Afterward, I checked the general `get_activity_feed` logic to ensure that regular historical logs remain unrestricted by this change.

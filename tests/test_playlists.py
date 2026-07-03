@@ -9,7 +9,6 @@ from app import create_app, db
 from models import User, Song, Playlist, playlist_entries
 from services.playlist_service import create_playlist, get_playlist_songs
 
-
 @pytest.fixture
 def app():
     app = create_app({"TESTING": True, "SQLALCHEMY_DATABASE_URI": "sqlite:///:memory:"})
